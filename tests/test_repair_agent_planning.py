@@ -61,6 +61,29 @@ def test_repair_agent_candidate_prompt_requires_offline_repair_plan():
     assert "accept_reject_oracle" in prompt
 
 
+def test_repair_agent_refined_plan_v1_5_uses_decision_tree_not_global_reject():
+    record = CVERecord(
+        cve_id="CVE-2099-0003",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Fix URL parser authority confusion.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_refined_plan_v1_5",
+    )
+
+    assert "Repair decision tree" in prompt
+    assert "component_semantics" in prompt
+    assert "validation_surface_map" in prompt
+    assert "chosen_operations" in prompt
+    assert "symbol_type_evidence" in prompt
+    assert "retention_risk" in prompt
+    assert "block the unsafe interpretation or unsafe effect, not the token itself" in prompt
+    assert "Do not reject a reserved character globally" in prompt
+
+
 def test_repair_plan_phase_is_inserted_between_assessment_and_repair():
     template = (ROOT / "patcheval_minimal" / "templates" / "repair_agent_candidate.md").read_text(
         encoding="utf-8"
