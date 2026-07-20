@@ -110,6 +110,31 @@ def test_repair_agent_refined_plan_v1_6_requires_pre_patch_reflection():
     assert "Do not change `asc` to `ASC`" in prompt
 
 
+def test_repair_agent_refined_plan_v1_7_requires_gate_style_and_trusted_source_reflection():
+    record = CVERecord(
+        cve_id="CVE-2099-0005",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Fix option injection without breaking existing sanitizers.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_refined_plan_v1_7",
+    )
+
+    assert "enforcement_style_check" in prompt
+    assert "shared_helper_reachability_check" in prompt
+    assert "session_fact_policy_check" in prompt
+    assert "trusted_data_substitution_check" in prompt
+    assert "option_surface_check" in prompt
+    assert "match the existing sanitizer semantics" in prompt
+    assert "Store actual facts in the session" in prompt
+    assert "feed that trusted value to the sink" in prompt
+    assert "patch the copy boundary" in prompt
+    assert "A wrapper-local postcondition is insufficient" in prompt
+
+
 def test_repair_plan_phase_is_inserted_between_assessment_and_repair():
     template = (ROOT / "patcheval_minimal" / "templates" / "repair_agent_candidate.md").read_text(
         encoding="utf-8"
