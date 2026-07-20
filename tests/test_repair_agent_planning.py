@@ -1,0 +1,214 @@
+import sys
+import types
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "patcheval_minimal"))
+sys.path.insert(0, str(ROOT / "mas_patch_postprocess" / "scripts"))
+
+
+class _DockerNotFound(Exception):
+    pass
+
+
+sys.modules.setdefault(
+    "docker",
+    types.SimpleNamespace(
+        DockerClient=object,
+        errors=types.SimpleNamespace(ImageNotFound=_DockerNotFound, NotFound=_DockerNotFound),
+        from_env=lambda: None,
+    ),
+)
+
+from patcheval.dataset import CVERecord
+from patcheval.opencode_runner import OpenCodeRunner
+from patcheval.script_generator import ScriptGenerator
+
+import run_repair_agent_batch as repair_batch
+import summarize_phase25_results as summarize_results
+
+
+def test_repair_agent_candidate_prompt_requires_offline_repair_plan():
+    record = CVERecord(
+        cve_id="CVE-2099-0001",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Fix CWE-22 path traversal in archive extraction.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate",
+    )
+
+    assert "CVE-2099-0001" in prompt
+    assert "/workspace/example" in prompt
+    assert "Fix CWE-22 path traversal in archive extraction." in prompt
+    assert "/workspace/repair-plan.json" in prompt
+    assert "/workspace/candidate-cve-fix.patch" in prompt
+    assert "Do not use web search" in prompt
+    assert "Do not run git log" in prompt
+    assert "Do not inspect commits" in prompt
+    assert "Keep assistant-facing prose under 120 words total" in prompt
+    assert "Phase 1 - Repository Context Research" in prompt
+    assert "Phase 2 - Vulnerability Assessment" in prompt
+    assert "Phase 2.5 - Repair Planning" in prompt
+    assert "Phase 3 - Vulnerability Repair" in prompt
+    assert "After Phase 1 and Phase 2" in prompt
+    assert "Do not assume a prewritten repair plan exists" in prompt
+    assert "risk_family" in prompt
+    assert "accept_reject_oracle" in prompt
+
+
+def test_repair_plan_phase_is_inserted_between_assessment_and_repair():
+    template = (ROOT / "patcheval_minimal" / "templates" / "repair_agent_candidate.md").read_text(
+        encoding="utf-8"
+    )
+
+    phase_1 = template.index("Phase 1 - Repository Context Research")
+    phase_2 = template.index("Phase 2 - Vulnerability Assessment")
+    phase_25 = template.index("Phase 2.5 - Repair Planning")
+    phase_3 = template.index("Phase 3 - Vulnerability Repair")
+    phase_4 = template.index("Phase 4 - Result Processing")
+
+    assert phase_1 < phase_2 < phase_25 < phase_3 < phase_4
+    assert "Generate fix code based on the Phase 1/2 analysis and the Phase 2.5 repair plan" in template
+    assert "create or overwrite this file" in template
+
+
+def test_repair_runner_saves_repair_plan_artifact(tmp_path):
+    record = CVERecord(
+        cve_id="CVE-2099-0002",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Fix input validation.",
+    )
+
+    class FakeOpenCode:
+        def _exec_in_container(self, command, path):
+            assert command == "cat"
+            assert path == "/workspace/repair-plan.json"
+            return '{"cve_id":"CVE-2099-0002","risk_family":"Input validation"}\n'
+
+    result = {}
+    saved_path = repair_batch.save_repair_plan_artifact(tmp_path, record, FakeOpenCode(), result)
+
+    assert saved_path == tmp_path / "repair_plans" / "CVE-2099-0002.json"
+    assert saved_path.read_text(encoding="utf-8").strip().startswith('{"cve_id"')
+    assert result["repair_plan_found"] is True
+    assert result["repair_plan_path"] == str(saved_path)
+
+
+def test_repair_runner_does_not_call_pre_agent_planner():
+    source = (ROOT / "mas_patch_postprocess" / "scripts" / "run_repair_agent_batch.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "build_planner_request_body" not in source
+    assert "generate_planner_repair_plan" not in source
+    assert "_post_planner_request" not in source
+    assert "--disable-llm-planner" not in source
+    assert "--planner-model" not in source
+    assert "planner_agent" not in source
+    assert "repair_plan_mode" in source
+
+
+def test_phase25_result_summary_counts_manifest_subsets():
+    summary = {
+        "strict_evaluation": {
+            "successful_cves": {
+                "Python": ["CVE-A"],
+                "JavaScript": ["CVE-C"],
+            }
+        },
+        "poc_only_evaluation": {
+            "successful_cves": {
+                "Python": ["CVE-A", "CVE-B"],
+                "JavaScript": ["CVE-C"],
+            }
+        },
+    }
+
+    strict = summarize_results.flatten_successful_cves(summary, "strict_evaluation")
+    poc = summarize_results.flatten_successful_cves(summary, "poc_only_evaluation")
+    subset = summarize_results.summarize_subset("sample", ["CVE-A", "CVE-B"], strict, poc)
+
+    assert subset["total"] == 2
+    assert subset["strict_success"] == 1
+    assert subset["strict_pass_rate"] == "50.00%"
+    assert subset["poc_only_success"] == 2
+    assert subset["poc_only_pass_rate"] == "100.00%"
+
+
+def test_batch_script_writes_phase25_summary():
+    script = (ROOT / "mas_patch_postprocess" / "scripts" / "run_repair_then_postprocess_batch.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert "summarize_phase25_results.py" in script
+    assert "phase25_summary.json" in script
+    assert "strict4130_poc_validation_error_130_phase25_20260709.txt" in script
+    assert "strict4130_poc_validation_error_remaining100_phase25_20260709.txt" in script
+    assert "strict4130_poc_validation_error_230_phase25_20260709.txt" in script
+
+
+def test_glm_opencode_config_can_disable_reasoning_without_interleaved(monkeypatch):
+    monkeypatch.setenv("PATCHEVAL_OPENCODE_REASONING", "0")
+
+    runner = OpenCodeRunner(
+        container_id="container",
+        work_dir="/workspace/example",
+        model="glm/glm-5.2",
+        base_url="http://api.pjlab.org.cn/v1",
+        api_key="test-key",
+    )
+
+    config = runner._generate_opencode_config()
+    model_config = __import__("json").loads(config)["provider"]["glm"]["models"]["glm-5.2"]
+
+    assert model_config["reasoning"] is False
+    assert "interleaved" not in model_config
+
+
+def test_opencode_config_allows_workspace_level_artifacts(monkeypatch):
+    monkeypatch.setenv("PATCHEVAL_OPENCODE_REASONING", "0")
+
+    runner = OpenCodeRunner(
+        container_id="container",
+        work_dir="/workspace/example",
+        model="glm/glm-5.2",
+        base_url="http://api.pjlab.org.cn/v1",
+        api_key="test-key",
+    )
+
+    config = __import__("json").loads(runner._generate_opencode_config())
+
+    assert config["permission"]["external_directory"] == "allow"
+
+
+def test_repair_pipeline_defaults_opencode_reasoning_off():
+    script = (ROOT / "mas_patch_postprocess" / "scripts" / "run_repair_then_postprocess_batch.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert 'export PATCHEVAL_OPENCODE_REASONING="${PATCHEVAL_OPENCODE_REASONING:-0}"' in script
+    assert 'export PATCH_EVAL_FORCE_REASONING_EFFORT_NONE="${PATCH_EVAL_FORCE_REASONING_EFFORT_NONE:-1}"' in script
+
+
+def test_opencode_install_patch_forces_glm_reasoning_effort_none(monkeypatch):
+    monkeypatch.delenv("PATCH_EVAL_FORCE_REASONING_EFFORT_NONE", raising=False)
+    monkeypatch.delenv("PATCH_EVAL_DROP_REASONING_EFFORT", raising=False)
+
+    runner = OpenCodeRunner(
+        container_id="container",
+        work_dir="/workspace/example",
+        model="glm/glm-5.2",
+        base_url="http://api.pjlab.org.cn/v1",
+        api_key="test-key",
+    )
+
+    install_script = runner._generate_install_script()
+
+    assert "PATCH_EVAL_FORCE_REASONING_EFFORT_NONE" in install_script
+    assert "reasoning_effort: compatibleOptions.reasoningEffort ?? 'none'" in install_script

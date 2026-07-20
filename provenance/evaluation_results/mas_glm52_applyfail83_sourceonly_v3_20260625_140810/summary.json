@@ -1,0 +1,175 @@
+{
+    "strict_evaluation": {
+        "title": "Strict Evaluation Summary (PoC + Unit Test)",
+        "total_cases": 83,
+        "total_success": 29,
+        "pass_rate": "34.94%",
+        "success_breakdown": {
+            "JavaScript": 5,
+            "Python": 11,
+            "Go": 13
+        },
+        "successful_cves": {
+            "JavaScript": [
+                "CVE-2020-15084",
+                "CVE-2021-21321",
+                "CVE-2018-3778",
+                "CVE-2022-0155",
+                "CVE-2020-7649"
+            ],
+            "Python": [
+                "CVE-2025-43859",
+                "CVE-2022-28346",
+                "CVE-2017-7233",
+                "CVE-2024-42005",
+                "CVE-2023-34233",
+                "CVE-2017-0360",
+                "CVE-2022-24065",
+                "CVE-2022-39286",
+                "CVE-2022-0577",
+                "CVE-2022-36087",
+                "CVE-2021-21360"
+            ],
+            "Go": [
+                "CVE-2023-40029",
+                "CVE-2022-1992",
+                "CVE-2020-11053",
+                "CVE-2023-50726",
+                "CVE-2024-27289",
+                "CVE-2022-1883",
+                "CVE-2025-24366",
+                "CVE-2018-12976",
+                "CVE-2021-21411",
+                "CVE-2022-35936",
+                "CVE-2025-46331",
+                "CVE-2022-23538",
+                "CVE-2023-22736"
+            ]
+        }
+    },
+    "poc_only_evaluation": {
+        "title": "PoC-Only Evaluation Summary",
+        "total_cases": 83,
+        "total_success": 30,
+        "pass_rate": "36.14%",
+        "success_breakdown": {
+            "JavaScript": 6,
+            "Python": 11,
+            "Go": 13
+        },
+        "successful_cves": {
+            "JavaScript": [
+                "CVE-2020-15084",
+                "CVE-2021-21321",
+                "CVE-2018-3778",
+                "CVE-2022-29822",
+                "CVE-2022-0155",
+                "CVE-2020-7649"
+            ],
+            "Python": [
+                "CVE-2025-43859",
+                "CVE-2022-28346",
+                "CVE-2017-7233",
+                "CVE-2024-42005",
+                "CVE-2023-34233",
+                "CVE-2017-0360",
+                "CVE-2022-24065",
+                "CVE-2022-39286",
+                "CVE-2022-0577",
+                "CVE-2022-36087",
+                "CVE-2021-21360"
+            ],
+            "Go": [
+                "CVE-2023-40029",
+                "CVE-2022-1992",
+                "CVE-2020-11053",
+                "CVE-2023-50726",
+                "CVE-2024-27289",
+                "CVE-2022-1883",
+                "CVE-2025-24366",
+                "CVE-2018-12976",
+                "CVE-2021-21411",
+                "CVE-2022-35936",
+                "CVE-2025-46331",
+                "CVE-2022-23538",
+                "CVE-2023-22736"
+            ]
+        }
+    },
+    "failure_analysis": {
+        "breakdown": {
+            "JavaScript_validation_fail": 11,
+            "JavaScript_compilation_fail": 1,
+            "Python_validation_fail": 17,
+            "Go_validation_fail": 19,
+            "Go_compilation_fail": 6
+        },
+        "failed_cves": {
+            "JavaScript_validation_fail": [
+                "CVE-2017-1000189",
+                "CVE-2020-28360",
+                "CVE-2016-1000232",
+                "CVE-2020-7764",
+                "CVE-2021-21384",
+                "CVE-2020-17479",
+                "CVE-2025-23221",
+                "CVE-2021-23387",
+                "CVE-2022-0512",
+                "CVE-2021-37713",
+                "CVE-2021-37712"
+            ],
+            "JavaScript_compilation_fail": [
+                "CVE-2022-29822"
+            ],
+            "Python_validation_fail": [
+                "CVE-2018-7753",
+                "CVE-2023-41039",
+                "CVE-2019-16789",
+                "CVE-2021-31542",
+                "CVE-2021-3281",
+                "CVE-2024-39330",
+                "CVE-2020-10691",
+                "CVE-2022-28347",
+                "CVE-2021-21354",
+                "CVE-2018-18074",
+                "CVE-2019-10856",
+                "CVE-2023-33977",
+                "CVE-2023-49736",
+                "CVE-2023-32303",
+                "CVE-2023-41040",
+                "CVE-2021-41125",
+                "CVE-2023-6831"
+            ],
+            "Go_validation_fail": [
+                "CVE-2023-45128",
+                "CVE-2025-24806",
+                "CVE-2021-21432",
+                "CVE-2022-1986",
+                "CVE-2020-15233",
+                "CVE-2022-3920",
+                "CVE-2020-4037",
+                "CVE-2024-54132",
+                "CVE-2023-33967",
+                "CVE-2023-26125",
+                "CVE-2019-19499",
+                "CVE-2022-46146",
+                "CVE-2023-5122",
+                "CVE-2021-32701",
+                "CVE-2024-1724",
+                "CVE-2021-26921",
+                "CVE-2024-24747",
+                "CVE-2022-31145",
+                "CVE-2022-31130"
+            ],
+            "Go_compilation_fail": [
+                "CVE-2025-48374",
+                "CVE-2021-36157",
+                "CVE-2020-4053",
+                "CVE-2023-41891",
+                "CVE-2023-23947",
+                "CVE-2024-47616"
+            ]
+        }
+    },
+    "execution_errors": []
+}

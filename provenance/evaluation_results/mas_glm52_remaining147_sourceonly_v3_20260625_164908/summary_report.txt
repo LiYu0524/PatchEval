@@ -1,0 +1,35 @@
+============================================================
+        Strict Evaluation Summary (PoC + Unit Test)         
+============================================================
+Total Cases Evaluated: 147
+Total Successful Repairs: 66
+Overall Pass Rate: 44.90%
+------------------------------------------------------------
+Success Breakdown by Language:
+  - Go: 18
+  - JavaScript: 35
+  - Python: 13
+============================================================
+
+============================================================
+                PoC-Only Evaluation Summary                 
+============================================================
+Total Cases Evaluated: 147
+Total Successful Repairs: 69
+Overall Pass Rate: 46.94%
+------------------------------------------------------------
+Success Breakdown by Language:
+  - Go: 19
+  - JavaScript: 36
+  - Python: 14
+============================================================
+============================================================
+                      Failure Analysis                      
+============================================================
+- Go_None: 2
+- Go_compilation_fail: 4
+- Go_validation_fail: 21
+- JavaScript_compilation_fail: 1
+- JavaScript_validation_fail: 24
+- Python_apply_fail: 1
+- Python_validation_fail: 28

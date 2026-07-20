@@ -1,0 +1,8 @@
+mas_patch_postprocess/outputs/
+mas_patch_postprocess/logs/
+mas_patch_postprocess/process_datas/
+mas_patch_postprocess/evaluation_results/
+**/__pycache__/
+*.pyc
+*.nohup.out
+*.log
