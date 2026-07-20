@@ -23,6 +23,7 @@ fi
 
 RUN_NAME="${RUN_NAME:?RUN_NAME is required}"
 CVE_LIST="${CVE_LIST:?CVE_LIST is required}"
+STRATEGY="${STRATEGY:-repair_agent_candidate}"
 MODEL="${MODEL:-glm/glm-5.2}"
 POSTPROCESS_MODEL="${POSTPROCESS_MODEL:-glm-5.2}"
 BASE_URL="${BASE_URL:-http://api.pjlab.org.cn/v1}"
@@ -83,6 +84,7 @@ echo "repair_start run=$RUN_NAME dataset=$DATASET_PATH outputs=$REPAIR_OUT"
 "$PY" "$ROOT/scripts/run_repair_agent_batch.py" \
   --dataset "$DATASET_PATH" \
   --outputs-root "$REPAIR_OUT" \
+  --strategy "$STRATEGY" \
   --model "$MODEL" \
   --base-url "$BASE_URL" \
   --api-key-env "$API_KEY_ENV" \
