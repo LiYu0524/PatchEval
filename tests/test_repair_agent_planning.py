@@ -135,6 +135,32 @@ def test_repair_agent_refined_plan_v1_7_requires_gate_style_and_trusted_source_r
     assert "A wrapper-local postcondition is insufficient" in prompt
 
 
+def test_repair_agent_refined_plan_v1_8_requires_oracle_hypothesis_and_postcondition_checks():
+    record = CVERecord(
+        cve_id="CVE-2099-0006",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Fix malformed URL handling and an oversized submitted field.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_refined_plan_v1_8",
+    )
+
+    assert "oracle_predicate_check" in prompt
+    assert "candidate_hypothesis_comparison" in prompt
+    assert "minimal_complete_boundary_check" in prompt
+    assert "field_vs_collection_resource_check" in prompt
+    assert "postcondition_equivalence_check" in prompt
+    assert "malformed ports" in prompt
+    assert "host-changing paths" in prompt
+    assert "oversized fields" in prompt
+    assert "nearest failing line/symptom" in prompt
+    assert "field's validator" in prompt
+    assert "prove the postcondition after construction" in prompt
+
+
 def test_repair_plan_phase_is_inserted_between_assessment_and_repair():
     template = (ROOT / "patcheval_minimal" / "templates" / "repair_agent_candidate.md").read_text(
         encoding="utf-8"
