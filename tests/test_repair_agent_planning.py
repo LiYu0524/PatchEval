@@ -84,6 +84,32 @@ def test_repair_agent_refined_plan_v1_5_uses_decision_tree_not_global_reject():
     assert "Do not reject a reserved character globally" in prompt
 
 
+def test_repair_agent_refined_plan_v1_6_requires_pre_patch_reflection():
+    record = CVERecord(
+        cve_id="CVE-2099-0004",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Fix credential leakage through cross-origin redirects.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_refined_plan_v1_6",
+    )
+
+    assert "pre_patch_reflection" in prompt
+    assert "coverage_matrix" in prompt
+    assert "sensitive_equivalence_classes" in prompt
+    assert "minimal_delta_check" in prompt
+    assert "resource_dimension_check" in prompt
+    assert "Run a coverage reflection before editing" in prompt
+    assert "Do not stop at the first sink that matches the proof-of-concept" in prompt
+    assert "Sensitive-header redirects" in prompt
+    assert "Auth session repairs" in prompt
+    assert "Resource-exhaustion repairs" in prompt
+    assert "Do not change `asc` to `ASC`" in prompt
+
+
 def test_repair_plan_phase_is_inserted_between_assessment_and_repair():
     template = (ROOT / "patcheval_minimal" / "templates" / "repair_agent_candidate.md").read_text(
         encoding="utf-8"
