@@ -127,13 +127,26 @@ echo "eval_start output=$EVAL_OUT"
   --max_workers "$EVAL_MAX_WORKERS"
 
 if [ -f "$ROOT/scripts/summarize_phase25_results.py" ] && [ -f "$EVAL_OUT/summary.json" ]; then
+  SUMMARY_SUBSET_ARGS=()
+  for spec in \
+    "glm52_original_apply_fail_83=$ROOT/manifests/glm52_original_apply_fail_83.txt" \
+    "glm52_original_remaining_147=$ROOT/manifests/glm52_original_remaining_147.txt" \
+    "glm52_original_230=$ROOT/manifests/glm52_original_230.txt" \
+    "phase25_130=$ROOT/manifests/strict4130_poc_validation_error_130_phase25_20260709.txt" \
+    "phase25_remaining100=$ROOT/manifests/strict4130_poc_validation_error_remaining100_phase25_20260709.txt" \
+    "phase25_230=$ROOT/manifests/strict4130_poc_validation_error_230_phase25_20260709.txt"
+  do
+    subset_path="${spec#*=}"
+    if [ -f "$subset_path" ]; then
+      SUMMARY_SUBSET_ARGS+=(--subset "$spec")
+    fi
+  done
+
   "$PY" "$ROOT/scripts/summarize_phase25_results.py" \
     --eval-dir "$EVAL_OUT" \
     --repair-output-dir "$REPAIR_OUT" \
     --postprocess-output-dir "$POSTPROCESS_OUT" \
-    --subset "phase25_130=$ROOT/manifests/strict4130_poc_validation_error_130_phase25_20260709.txt" \
-    --subset "phase25_remaining100=$ROOT/manifests/strict4130_poc_validation_error_remaining100_phase25_20260709.txt" \
-    --subset "phase25_230=$ROOT/manifests/strict4130_poc_validation_error_230_phase25_20260709.txt" \
+    "${SUMMARY_SUBSET_ARGS[@]}" \
     --output-json "$OUTPUTS_ROOT/phase25_summary.json" \
     --output-md "$OUTPUTS_ROOT/phase25_summary.md"
 fi
