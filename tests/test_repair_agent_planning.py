@@ -186,6 +186,91 @@ def test_repair_agent_refined_plan_v1_9_allows_exact_cve_lookup_and_renumbers_ph
     assert "Phase 2.5 repair plan" not in prompt
 
 
+def test_repair_agent_reflection_v2_control_is_compact_and_has_no_prescriptive_playbook():
+    record = CVERecord(
+        cve_id="CVE-2099-0010",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Repair an authorization flaw while preserving public behavior.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_reflection_v2_0_control",
+    )
+
+    assert "CVE-2099-0010" in prompt
+    assert "two-sided behavioral oracle" in prompt
+    assert "falsifiable repair hypotheses" in prompt
+    assert '"predictions"' in prompt
+    assert "security_probe" in prompt
+    assert "utility_probe" in prompt
+    assert "build_or_import" in prompt
+    assert "repository evidence" in prompt
+    assert len(prompt.encode("utf-8")) < 14000
+
+    # v2.0 must ask evidence-driven questions instead of loading case-derived answers.
+    assert "Appendix A" not in prompt
+    assert "Known pitfalls" not in prompt
+    assert "choose the narrow one" not in prompt
+    assert "Full coverage" not in prompt
+    assert "Weakest sufficient operation" not in prompt
+    assert "Style hint" not in prompt
+    assert "prediction_mismatch" not in prompt
+    assert "BEGIN REFLECTION EXTENSION" not in prompt
+
+
+def test_repair_agent_reflection_v2_adds_only_bounded_evidence_driven_reflection():
+    record = CVERecord(
+        cve_id="CVE-2099-0011",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Repair a parser flaw and verify malicious and legitimate inputs.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_reflection_v2_0",
+    )
+
+    assert "BEGIN REFLECTION EXTENSION" in prompt
+    assert '"attempts"' in prompt
+    assert '"prediction_mismatch"' in prompt
+    assert '"hypothesis_decision"' in prompt
+    assert "retain" in prompt
+    assert "revise" in prompt
+    assert "reject" in prompt
+    assert "at most two evidence-backed revisions" in prompt
+    assert "write the updated valid JSON back to `/workspace/repair-plan.json`" in prompt
+    assert "A failed probe is evidence against a prediction" in prompt
+    assert "Do not weaken a malicious oracle predicate" in prompt
+    assert "Appendix A" not in prompt
+    assert "Known pitfalls" not in prompt
+    assert len(prompt.encode("utf-8")) < 14000
+
+
+def test_opencode_config_allows_web_tools_for_reflection_v2(monkeypatch):
+    monkeypatch.setenv("PATCHEVAL_OPENCODE_REASONING", "0")
+    monkeypatch.delenv("PATCHEVAL_ALLOW_CVE_LOOKUP", raising=False)
+
+    runner = OpenCodeRunner(
+        container_id="container",
+        work_dir="/workspace/example",
+        model="glm/glm-5.2",
+        base_url="http://api.pjlab.org.cn/v1",
+        api_key="test-key",
+    )
+
+    for strategy in (
+        "repair_agent_candidate_reflection_v2_0_control",
+        "repair_agent_candidate_reflection_v2_0",
+    ):
+        runner.strategy = strategy
+        config = __import__("json").loads(runner._generate_opencode_config())
+        assert config["permission"]["webfetch"] == "allow"
+        assert config["permission"]["websearch"] == "allow"
+
+
 def test_repair_plan_phase_is_inserted_between_assessment_and_repair():
     template = (ROOT / "patcheval_minimal" / "templates" / "repair_agent_candidate.md").read_text(
         encoding="utf-8"

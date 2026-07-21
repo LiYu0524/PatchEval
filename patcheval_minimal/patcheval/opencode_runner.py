@@ -422,11 +422,16 @@ su - opencode_user -c 'source ~/.bashrc >/dev/null 2>&1 || true; opencode --vers
         is_glm_model = model_id.startswith("glm")
         family = "openai" if provider_key in {"openai", "relay"} or model_id.startswith(("gpt-", "o", "codex")) else provider_key
         reasoning_enabled = os.getenv("PATCHEVAL_OPENCODE_REASONING", "0").lower() not in {"0", "false", "no", "off"}
-        cve_lookup_enabled = (
+        web_tools_enabled = (
             os.getenv("PATCHEVAL_ALLOW_CVE_LOOKUP", "0").lower() in {"1", "true", "yes", "on"}
-            or self.strategy == "repair_agent_candidate_refined_plan_v1_9"
+            or self.strategy
+            in {
+                "repair_agent_candidate_refined_plan_v1_9",
+                "repair_agent_candidate_reflection_v2_0_control",
+                "repair_agent_candidate_reflection_v2_0",
+            }
         )
-        web_permission = "allow" if cve_lookup_enabled else "deny"
+        web_permission = "allow" if web_tools_enabled else "deny"
         model_config = {
             "id": model_id,
             "name": model_id,
