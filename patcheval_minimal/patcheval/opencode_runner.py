@@ -84,6 +84,7 @@ class OpenCodeRunner:
         self.start_time: Optional[float] = None
         self.end_time: Optional[float] = None
         self.cve_id: Optional[str] = None
+        self.strategy: str = "default"
 
     def _is_sandbox(self) -> bool:
         return str(self.container_id).startswith("sandbox://") and sandbox_api_client is not None
@@ -91,6 +92,7 @@ class OpenCodeRunner:
     def setup_environment(self, record: CVERecord, strategy: str = "default") -> bool:
         """Install OpenCode and write task/config files into the container."""
         self.cve_id = record.cve_id
+        self.strategy = strategy
         try:
             self._log_process_step("install_prepare", "writing OpenCode install script")
             self._maybe_copy_runtime_cache_to_container()
@@ -420,6 +422,11 @@ su - opencode_user -c 'source ~/.bashrc >/dev/null 2>&1 || true; opencode --vers
         is_glm_model = model_id.startswith("glm")
         family = "openai" if provider_key in {"openai", "relay"} or model_id.startswith(("gpt-", "o", "codex")) else provider_key
         reasoning_enabled = os.getenv("PATCHEVAL_OPENCODE_REASONING", "0").lower() not in {"0", "false", "no", "off"}
+        cve_lookup_enabled = (
+            os.getenv("PATCHEVAL_ALLOW_CVE_LOOKUP", "0").lower() in {"1", "true", "yes", "on"}
+            or self.strategy == "repair_agent_candidate_refined_plan_v1_9"
+        )
+        web_permission = "allow" if cve_lookup_enabled else "deny"
         model_config = {
             "id": model_id,
             "name": model_id,
@@ -458,8 +465,8 @@ su - opencode_user -c 'source ~/.bashrc >/dev/null 2>&1 || true; opencode --vers
                 "list": "allow",
                 "todowrite": "allow",
                 "external_directory": "allow",
-                "webfetch": "deny",
-                "websearch": "deny",
+                "webfetch": web_permission,
+                "websearch": web_permission,
             },
         }
         return json.dumps(config, indent=2, ensure_ascii=False)

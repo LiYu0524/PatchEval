@@ -161,6 +161,31 @@ def test_repair_agent_refined_plan_v1_8_requires_oracle_hypothesis_and_postcondi
     assert "prove the postcondition after construction" in prompt
 
 
+def test_repair_agent_refined_plan_v1_9_allows_exact_cve_lookup_and_renumbers_phases():
+    record = CVERecord(
+        cve_id="CVE-2099-0007",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Fix a CVE whose public advisory clarifies the unsafe parser boundary.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_refined_plan_v1_9",
+    )
+
+    assert "narrowly scoped lookup of authoritative public information for the exact current CVE ID only" in prompt
+    assert "query `CVE-2099-0007`" in prompt
+    assert "Do not use broad web search" in prompt
+    assert "Do not open or use commits, pull requests, issue threads" in prompt
+    assert "cve_reference_evidence" in prompt
+    assert "Phase 3 - Repair Planning" in prompt
+    assert "Phase 4 - Vulnerability Repair" in prompt
+    assert "Phase 5 - Result Processing" in prompt
+    assert "Phase 2.5 - Repair Planning" not in prompt
+    assert "Phase 2.5 repair plan" not in prompt
+
+
 def test_repair_plan_phase_is_inserted_between_assessment_and_repair():
     template = (ROOT / "patcheval_minimal" / "templates" / "repair_agent_candidate.md").read_text(
         encoding="utf-8"
@@ -285,6 +310,28 @@ def test_opencode_config_allows_workspace_level_artifacts(monkeypatch):
     config = __import__("json").loads(runner._generate_opencode_config())
 
     assert config["permission"]["external_directory"] == "allow"
+
+
+def test_opencode_config_allows_web_tools_only_for_cve_lookup_strategy(monkeypatch):
+    monkeypatch.setenv("PATCHEVAL_OPENCODE_REASONING", "0")
+    monkeypatch.delenv("PATCHEVAL_ALLOW_CVE_LOOKUP", raising=False)
+
+    runner = OpenCodeRunner(
+        container_id="container",
+        work_dir="/workspace/example",
+        model="glm/glm-5.2",
+        base_url="http://api.pjlab.org.cn/v1",
+        api_key="test-key",
+    )
+
+    default_config = __import__("json").loads(runner._generate_opencode_config())
+    assert default_config["permission"]["webfetch"] == "deny"
+    assert default_config["permission"]["websearch"] == "deny"
+
+    runner.strategy = "repair_agent_candidate_refined_plan_v1_9"
+    cve_lookup_config = __import__("json").loads(runner._generate_opencode_config())
+    assert cve_lookup_config["permission"]["webfetch"] == "allow"
+    assert cve_lookup_config["permission"]["websearch"] == "allow"
 
 
 def test_repair_pipeline_defaults_opencode_reasoning_off():
