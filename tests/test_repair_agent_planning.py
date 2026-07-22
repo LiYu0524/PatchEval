@@ -249,6 +249,53 @@ def test_repair_agent_reflection_v2_adds_only_bounded_evidence_driven_reflection
     assert len(prompt.encode("utf-8")) < 14000
 
 
+def test_repair_agent_reflection_v2_no_web_keeps_reflection_without_lookup_guidance():
+    record = CVERecord(
+        cve_id="CVE-2099-0012",
+        image_name="example/image:latest",
+        work_dir="/workspace/example",
+        problem_statement="Repair a parser flaw using only the supplied task and repository.",
+    )
+
+    prompt = ScriptGenerator(ROOT / "patcheval_minimal" / "templates").generate_cve_fix_command(
+        record,
+        "repair_agent_candidate_reflection_v2_0_no_web",
+    )
+
+    assert "BEGIN REFLECTION EXTENSION" in prompt
+    assert '"prediction_mismatch"' in prompt
+    assert "Bash, Read, Glob, Grep, Edit, MultiEdit, Task, Write, and LS" in prompt
+    assert "Use only the task statement, supplied repository, and local command outputs" in prompt
+    assert "Web/search tools are allowed" not in prompt
+    assert "Use web/search only when" not in prompt
+    assert "task, web, or command-output evidence" not in prompt
+    assert "External sources may clarify" not in prompt
+
+
+def test_opencode_config_hard_limits_v2_no_web_tools_even_when_lookup_env_is_enabled(monkeypatch):
+    monkeypatch.setenv("PATCHEVAL_OPENCODE_REASONING", "0")
+    monkeypatch.setenv("PATCHEVAL_ALLOW_CVE_LOOKUP", "1")
+
+    runner = OpenCodeRunner(
+        container_id="container",
+        work_dir="/workspace/example",
+        model="glm/glm-5.2",
+        base_url="http://api.pjlab.org.cn/v1",
+        api_key="test-key",
+    )
+    runner.strategy = "repair_agent_candidate_reflection_v2_0_no_web"
+
+    permission = __import__("json").loads(runner._generate_opencode_config())["permission"]
+
+    assert permission["*"] == "deny"
+    for tool in ("bash", "read", "glob", "grep", "edit", "task", "list"):
+        assert permission[tool] == "allow"
+    assert permission["external_directory"] == "allow"
+    assert permission["webfetch"] == "deny"
+    assert permission["websearch"] == "deny"
+    assert permission.get("todowrite") != "allow"
+
+
 def test_opencode_config_allows_web_tools_for_reflection_v2(monkeypatch):
     monkeypatch.setenv("PATCHEVAL_OPENCODE_REASONING", "0")
     monkeypatch.delenv("PATCHEVAL_ALLOW_CVE_LOOKUP", raising=False)

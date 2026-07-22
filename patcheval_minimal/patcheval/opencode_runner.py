@@ -422,7 +422,8 @@ su - opencode_user -c 'source ~/.bashrc >/dev/null 2>&1 || true; opencode --vers
         is_glm_model = model_id.startswith("glm")
         family = "openai" if provider_key in {"openai", "relay"} or model_id.startswith(("gpt-", "o", "codex")) else provider_key
         reasoning_enabled = os.getenv("PATCHEVAL_OPENCODE_REASONING", "0").lower() not in {"0", "false", "no", "off"}
-        web_tools_enabled = (
+        local_tools_only = self.strategy == "repair_agent_candidate_reflection_v2_0_no_web"
+        web_tools_enabled = not local_tools_only and (
             os.getenv("PATCHEVAL_ALLOW_CVE_LOOKUP", "0").lower() in {"1", "true", "yes", "on"}
             or self.strategy
             in {
@@ -444,6 +445,34 @@ su - opencode_user -c 'source ~/.bashrc >/dev/null 2>&1 || true; opencode --vers
         if reasoning_enabled and (family == "glm" or is_glm_model):
             model_config["interleaved"] = {"field": "reasoning"}
 
+        if local_tools_only:
+            permission = {
+                "*": "deny",
+                "edit": "allow",
+                "read": "allow",
+                "bash": "allow",
+                "grep": "allow",
+                "glob": "allow",
+                "list": "allow",
+                "task": "allow",
+                "external_directory": "allow",
+                "webfetch": "deny",
+                "websearch": "deny",
+            }
+        else:
+            permission = {
+                "edit": "allow",
+                "read": "allow",
+                "bash": "allow",
+                "grep": "allow",
+                "glob": "allow",
+                "list": "allow",
+                "todowrite": "allow",
+                "external_directory": "allow",
+                "webfetch": web_permission,
+                "websearch": web_permission,
+            }
+
         config = {
             "$schema": "https://opencode.ai/config.json",
             "provider": {
@@ -461,18 +490,7 @@ su - opencode_user -c 'source ~/.bashrc >/dev/null 2>&1 || true; opencode --vers
                 }
             },
             "model": self.model,
-            "permission": {
-                "edit": "allow",
-                "read": "allow",
-                "bash": "allow",
-                "grep": "allow",
-                "glob": "allow",
-                "list": "allow",
-                "todowrite": "allow",
-                "external_directory": "allow",
-                "webfetch": web_permission,
-                "websearch": web_permission,
-            },
+            "permission": permission,
         }
         return json.dumps(config, indent=2, ensure_ascii=False)
 
